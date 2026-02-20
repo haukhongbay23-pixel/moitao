@@ -1,0 +1,193 @@
+--// WAIT CHARACTER SAFE
+local Players = game:GetService("Players")
+local VirtualUser = game:GetService("VirtualUser")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+repeat task.wait() until player.Character
+repeat task.wait() until player.Character:FindFirstChild("HumanoidRootPart")
+
+--// REMOVE OLD GUI
+pcall(function()
+	if game.CoreGui:FindFirstChild("ChiiHauu") then
+		game.CoreGui.ChiiHauu:Destroy()
+	end
+end)
+
+--// GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ChiiHauu"
+ScreenGui.Parent = game.CoreGui
+
+local OpenButton = Instance.new("TextButton", ScreenGui)
+OpenButton.Size = UDim2.new(0,60,0,60)
+OpenButton.Position = UDim2.new(0.05,0,0.4,0)
+OpenButton.BackgroundColor3 = Color3.fromRGB(30,30,30)
+OpenButton.Text = "☰"
+OpenButton.TextScaled = true
+OpenButton.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", OpenButton).CornerRadius = UDim.new(1,0)
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0,320,0,360)
+MainFrame.Position = UDim2.new(0.35,0,0.3,0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(35,35,35)
+MainFrame.Visible = false
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0,15)
+
+OpenButton.MouseButton1Click:Connect(function()
+	MainFrame.Visible = not MainFrame.Visible
+end)
+
+--// VARIABLES
+_G.AutoFarm = false
+_G.FastAttack = false
+_G.BringMob = false
+_G.AutoHaki = false
+_G.DistanceAttack = true
+
+--// TOGGLE CREATOR
+local function CreateToggle(name, posY, var)
+	local btn = Instance.new("TextButton", MainFrame)
+	btn.Size = UDim2.new(0.85,0,0,40)
+	btn.Position = UDim2.new(0.075,0,posY,0)
+	btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+	btn.Text = name.." : OFF"
+	btn.TextScaled = true
+	btn.TextColor3 = Color3.new(1,1,1)
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
+
+	btn.MouseButton1Click:Connect(function()
+		_G[var] = not _G[var]
+		if _G[var] then
+			btn.Text = name.." : ON"
+			btn.BackgroundColor3 = Color3.fromRGB(0,170,0)
+		else
+			btn.Text = name.." : OFF"
+			btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+		end
+	end)
+end
+
+CreateToggle("Auto Farm LV",0.15,"AutoFarm")
+CreateToggle("Fast Attack",0.30,"FastAttack")
+CreateToggle("Gom Quái",0.45,"BringMob")
+CreateToggle("Auto Haki",0.60,"AutoHaki")
+
+--// SAFE GET PLAYER LEVEL
+local function GetPlayerLevel()
+	if player:FindFirstChild("Data") and player.Data:FindFirstChild("Level") then
+		return player.Data.Level.Value
+	end
+	return 1
+end
+
+--// GET MOB SAFE (KHÔNG ĐÁNH MOB CAO HƠN)
+local function GetMob()
+	if not workspace:FindFirstChild("Enemies") then return end
+	
+	local playerLevel = GetPlayerLevel()
+	
+	for _,v in pairs(workspace.Enemies:GetChildren()) do
+		if v:FindFirstChild("Humanoid")
+		and v:FindFirstChild("HumanoidRootPart")
+		and v.Humanoid.Health > 0 then
+			
+			if v:FindFirstChild("Level") then
+				if v.Level.Value <= playerLevel then
+					return v
+				end
+			else
+				return v
+			end
+			
+		end
+	end
+end
+
+--// AUTO HAKI
+local function AutoHaki()
+	pcall(function()
+		if not player.Character:FindFirstChild("HasBuso") then
+			ReplicatedStorage.Remotes.CommF_:InvokeServer("Buso")
+		end
+	end)
+end
+
+--// EQUIP WEAPON
+local function EquipWeapon()
+	if not player.Character then return end
+	for _,v in pairs(player.Backpack:GetChildren()) do
+		if v:IsA("Tool") then
+			player.Character.Humanoid:EquipTool(v)
+			break
+		end
+	end
+end
+
+--// FAST ATTACK
+task.spawn(function()
+	while task.wait() do
+		if _G.FastAttack and player.Character then
+			pcall(function()
+				if not player.Character:FindFirstChildOfClass("Tool") then
+					EquipWeapon()
+				end
+				VirtualUser:Button1Down(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+				VirtualUser:Button1Up(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+			end)
+		end
+	end
+end)
+
+--// AUTO FARM
+task.spawn(function()
+	while task.wait(0.1) do
+		if _G.AutoFarm then
+			pcall(function()
+				
+				if not player.Character 
+				or not player.Character:FindFirstChild("HumanoidRootPart") then
+					return
+				end
+				
+				local mob = GetMob()
+				if not mob then return end
+				
+				if _G.AutoHaki then
+					AutoHaki()
+				end
+				
+				if not player.Character:FindFirstChildOfClass("Tool") then
+					EquipWeapon()
+				end
+				
+				local distance = 20
+				
+				if _G.DistanceAttack then
+					player.Character.HumanoidRootPart.CFrame =
+						mob.HumanoidRootPart.CFrame * CFrame.new(0,0,distance)
+				else
+					player.Character.HumanoidRootPart.CFrame =
+						mob.HumanoidRootPart.CFrame * CFrame.new(0,15,0)
+				end
+				
+				if _G.BringMob then
+					for _,v in pairs(workspace.Enemies:GetChildren()) do
+						if v ~= mob
+						and v:FindFirstChild("HumanoidRootPart") then
+							
+							if not v:FindFirstChild("Level")
+							or v.Level.Value <= GetPlayerLevel() then
+								v.HumanoidRootPart.CFrame =
+									mob.HumanoidRootPart.CFrame
+							end
+						end
+					end
+				end
+				
+			end)
+		end
+	end
+end)
